@@ -1,0 +1,24 @@
+<!DOCTYPE html><html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>สมาชิก</title><link rel="stylesheet" href="style.css">
+<link href="https://fonts.googleapis.com/css2?family=Mitr:wght@400;500&family=Noto+Sans+Thai:wght@400;700&display=swap" rel="stylesheet"></head><body>
+<main><div id="box"></div></main>
+<script src="db.js"></script><script>
+header('member.html');
+function show(msg,err){return msg?`<div class="msg ${err?'err':''}">${msg}</div>`:''}
+function view(msg,err){
+ const u=session();
+ if(u){const m=DB.get('members',[]).find(x=>x.phone==u.phone)||u;
+  $('#box').innerHTML=`${show(msg,err)}<div class="card" style="max-width:380px"><div class="e">${m.avatar}</div><h2>${m.name}</h2><p>เบอร์: ${m.phone}<br>แต้มสะสม: <b class="price">${m.points||0}</b> แต้ม</p><button class="btn red" onclick="logout()">ออกจากระบบ</button></div>`;return}
+ $('#box').innerHTML=`${show(msg,err)}<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(300px,1fr))">
+ <div class="card"><h2>สมัครสมาชิก</h2><form id="reg"><input name="name" placeholder="ชื่อ" required><input name="phone" placeholder="เบอร์โทร (10 หลัก)" pattern="[0-9]{10}" required><input name="pass" type="password" placeholder="รหัสผ่าน (อย่างน้อย 4 ตัว)" minlength="4" required>
+ <div>เลือกไอคอนของคุณ</div><div class="icons">${AVATARS.map((a,i)=>`<label><input type="radio" name="avatar" value="${a}" ${i?'':'checked'}><span>${a}</span></label>`).join('')}</div><button class="btn">สมัครสมาชิก</button></form></div>
+ <div class="card"><h2>เข้าสู่ระบบ</h2><form id="log"><input name="phone" placeholder="เบอร์โทร" required><input name="pass" type="password" placeholder="รหัสผ่าน" required><button class="btn red">เข้าสู่ระบบ</button></form></div></div>`;
+ $('#reg').onsubmit=e=>{e.preventDefault();const f=Object.fromEntries(new FormData(e.target)),ms=DB.get('members',[]);
+  if(ms.some(m=>m.phone==f.phone))return view('เบอร์นี้สมัครแล้ว กรุณาเข้าสู่ระบบ',1);
+  const m={name:f.name,phone:f.phone,pass:f.pass,avatar:f.avatar,points:0,joined:new Date().toISOString()};ms.push(m);DB.set('members',ms);
+  DB.set('session',m);location.reload()};
+ $('#log').onsubmit=e=>{e.preventDefault();const f=Object.fromEntries(new FormData(e.target)),m=DB.get('members',[]).find(x=>x.phone==f.phone&&x.pass==f.pass);
+  if(!m)return view('เบอร์หรือรหัสผ่านไม่ถูกต้อง',1);DB.set('session',m);location.reload()};
+}
+view();
+</script></body></html>

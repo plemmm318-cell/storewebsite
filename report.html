@@ -1,0 +1,49 @@
+<!DOCTYPE html><html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>รายงานผู้จัดการร้าน</title><link rel="stylesheet" href="style.css">
+<link href="https://fonts.googleapis.com/css2?family=Mitr:wght@400;500&family=Noto+Sans+Thai:wght@400;700&display=swap" rel="stylesheet"></head><body>
+<main><h2>รายงานผู้จัดการร้าน</h2><button class="btn noprint" onclick="print()">พิมพ์รายงาน</button> <span id="sd"></span><div id="r"></div></main>
+<script src="db.js"></script><script>
+header('report.html');
+if(needManager()){mgrBar();
+const os=DB.get('orders',[]),ms=DB.get('members',[]),st=DB.get('stock',[]),ps=DB.get('purchases',[]);
+const rev=os.reduce((a,o)=>a+o.total,0),pend=os.filter(o=>o.status!='รับแล้ว').length,buyAll=ps.reduce((a,p)=>a+p.total,0);
+const sold={};os.forEach(o=>o.items.forEach(i=>sold[i.name]=(sold[i.name]||0)+i.qty));
+const top=Object.entries(sold).sort((a,b)=>b[1]-a[1]),mx=top.length?top[0][1]:1;
+const low=st.filter(x=>x.qty<=x.min);
+const M={},cur=monthKey(new Date());M[cur]={n:0,sales:0,buy:0};
+const mm=k=>M[k]=M[k]||{n:0,sales:0,buy:0};
+os.forEach(o=>{const m=mm(monthKey(o.time));m.n++;m.sales+=o.total});
+ps.forEach(p=>{mm(p.date.slice(0,7)).buy+=p.total});
+const keys=Object.keys(M).sort().reverse(),bmx=Math.max(1,...keys.map(k=>Math.max(M[k].sales,M[k].buy)));
+const diff=v=>`<span class="${v<0?'low':'ok'}">${fmt(v)} ฿</span>`;
+$('#r').innerHTML=`<div class="grid">
+<div class="card stat"><b>${fmt(rev)}฿</b>ยอดขายรวม</div><div class="card stat"><b>${fmt(buyAll)}฿</b>ยอดซื้อวัตถุดิบเข้ารวม</div>
+<div class="card stat"><b>${os.length}</b>จำนวนออเดอร์</div><div class="card stat"><b>${os.length?fmt(Math.round(rev/os.length)):0}฿</b>เฉลี่ยต่อออเดอร์</div>
+<div class="card stat"><b>${pend}</b>รอรับของ</div><div class="card stat"><b>${ms.length}</b>สมาชิกทั้งหมด</div>
+<div class="card stat"><b class="${low.length?'low':''}">${low.length}</b>วัตถุดิบใกล้หมด</div></div>
+<div class="card sec"><h3>สรุปรายเดือน: ยอดขาย / ยอดซื้อวัตถุดิบเข้า</h3><table><tr><th>เดือน</th><th>ออเดอร์</th><th>ยอดขาย</th><th>ยอดซื้อเข้า</th><th>ส่วนต่าง (ขาย − ซื้อ)</th></tr>
+${keys.map(k=>`<tr><td>${thMonth(k)}</td><td>${M[k].n}</td><td>${fmt(M[k].sales)} ฿</td><td>${fmt(M[k].buy)} ฿</td><td>${diff(M[k].sales-M[k].buy)}</td></tr>`).join('')}</table>
+<p style="margin-bottom:0">ส่วนต่างคือยอดขายหักยอดซื้อวัตถุดิบเข้าในเดือนนั้น ไม่ใช่กำไรสุทธิ (ยังไม่หักค่าใช้จ่ายอื่น)</p>
+<div style="margin-top:.6rem">${keys.map(k=>`<div class="bar"><span style="width:110px">${thMonth(k)}</span><div style="flex:1"><div class="bar"><i style="width:${M[k].sales/bmx*100}%"></i><small>ขาย</small></div><div class="bar"><i style="width:${M[k].buy/bmx*100}%;background:#8fd3ff"></i><small>ซื้อ</small></div></div></div>`).join('')}</div></div>
+<div class="card sec"><h3>รายละเอียดรายเดือน</h3><select onchange="detail(this.value)">${keys.map(k=>`<option value="${k}">${thMonth(k)}</option>`).join('')}</select><div id="det"></div></div>
+<div class="card sec"><h3>เมนูขายดี (ทั้งหมด)</h3>${top.length?top.map(([n,q])=>`<div class="bar"><span style="width:190px">${n}</span><i style="width:${q/mx*50}%"></i> ${q}</div>`).join(''):'ยังไม่มีข้อมูลการขาย'}</div>
+<div class="card sec"><h3>ต้องสั่งวัตถุดิบเพิ่ม</h3>${low.length?low.map(x=>`<div class="low">${x.name}: เหลือ ${x.qty} ${x.unit}</div>`).join(''):'<span class="ok">สต็อกปกติทุกรายการ</span>'}</div>`;
+if(!os.length&&!ps.length)$('#sd').innerHTML='<button class="btn gray noprint" onclick="seed()">สร้างข้อมูลตัวอย่าง 3 เดือน</button>';
+window.detail=k=>{
+ const so={},bo=ps.filter(p=>p.date.slice(0,7)==k);
+ os.filter(o=>monthKey(o.time)==k).forEach(o=>o.items.forEach(i=>{const x=so[i.name]=so[i.name]||{q:0,v:0};x.q+=i.qty;x.v+=i.qty*i.price}));
+ const sr=Object.entries(so).sort((a,b)=>b[1].v-a[1].v);
+ $('#det').innerHTML=`<h3 class="sec">เมนูที่ขายได้</h3>${sr.length?`<table><tr><th>เมนู</th><th>จำนวน</th><th>ยอดขาย</th></tr>${sr.map(([n,x])=>`<tr><td>${n}</td><td>${x.q}</td><td>${fmt(x.v)} ฿</td></tr>`).join('')}<tr><th>รวม</th><th>${sr.reduce((a,[,x])=>a+x.q,0)}</th><th>${fmt(M[k].sales)} ฿</th></tr></table>`:'ไม่มียอดขายในเดือนนี้'}
+ <h3 class="sec">วัตถุดิบที่ซื้อเข้า</h3>${bo.length?`<table><tr><th>วันที่</th><th>วัตถุดิบ</th><th>จำนวน</th><th>ต้นทุน/หน่วย</th><th>รวม</th><th>ผู้ขาย</th></tr>${bo.sort((a,b)=>a.date<b.date?-1:1).map(p=>`<tr><td>${p.date}</td><td>${p.name}</td><td>${p.qty} ${p.unit}</td><td>${fmt(p.cost)} ฿</td><td>${fmt(p.total)} ฿</td><td>${p.supplier||'-'}</td></tr>`).join('')}<tr><th colspan="4">รวม</th><th colspan="2">${fmt(M[k].buy)} ฿</th></tr></table>`:'ไม่มีการซื้อวัตถุดิบเข้าในเดือนนี้'}`};
+detail(keys[0]);
+window.seed=()=>{
+ const now=new Date(),o=[],p=[];let no=1,r=7;const rnd=()=>(r=(r*9301+49297)%233280)/233280,z=n=>String(n).padStart(2,'0');
+ for(let m=2;m>=0;m--){const b=new Date(now.getFullYear(),now.getMonth()-m,1),ym=b.getFullYear()+'-'+z(b.getMonth()+1),maxd=m?27:Math.min(27,now.getDate());
+  for(let i=0;i<8;i++){const d=new Date(b.getFullYear(),b.getMonth(),1+Math.floor(rnd()*maxd),10+Math.floor(rnd()*8));
+   const items=[];MENU.forEach(x=>{if(rnd()<.45)items.push({id:x.id,name:x.name,qty:1+Math.floor(rnd()*3),price:x.price})});
+   if(!items.length)items.push({id:MENU[0].id,name:MENU[0].name,qty:1,price:MENU[0].price});
+   o.push({id:d.getTime()+i,no:no++,items,total:items.reduce((a,x)=>a+x.qty*x.price,0),type:'รับที่ร้าน',member:null,time:d.toISOString(),status:'รับแล้ว'})}
+  INIT_STOCK.forEach((x,i)=>{if(rnd()<.7){const q=5+Math.floor(rnd()*20);p.push({id:Date.now()+m*100+i,date:ym+'-'+z(3+i),stockId:x.id,name:x.name,unit:x.unit,qty:q,cost:x.cost,total:q*x.cost,supplier:'ผู้ขายตัวอย่าง'})}})}
+ DB.set('orders',o);DB.set('purchases',p);location.reload()};
+}
+</script></body></html>

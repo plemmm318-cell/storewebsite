@@ -1,0 +1,16 @@
+<!DOCTYPE html><html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ข้าวมันไก่เจ๊แดง</title><link rel="stylesheet" href="style.css">
+<link href="https://fonts.googleapis.com/css2?family=Mitr:wght@400;500&family=Noto+Sans+Thai:wght@400;700&display=swap" rel="stylesheet"></head><body>
+<main>
+<section class="hero"><div class="big">🍗</div><div><h1>ข้าวมันไก่เจ๊แดง</h1><p>ข้าวหุงน้ำซุปไก่หอมมัน ไก่นุ่มทุกชิ้น สั่งล่วงหน้า มารับได้เลย ไม่ต้องรอ</p><a class="btn" href="order.html">สั่งเลย</a> <a class="btn red" href="member.html">สมัครสมาชิก</a></div></section>
+<section class="sec"><h2>เมนูของร้าน</h2><div class="grid" id="menu"></div></section>
+<section class="sec"><h2>บริการของร้าน</h2><div class="grid">
+<a class="card feat" href="order.html"><div class="e">🛍️</div><h3>สั่งซื้อ / รับของ</h3>เลือกเมนู สั่งแล้วมารับที่ร้าน</a>
+<a class="card feat" href="member.html"><div class="e">🪪</div><h3>สมาชิก</h3>สมัครฟรี สะสมแต้มทุก 10 บาท</a>
+<a class="card feat" href="inventory.html"><div class="e">📦</div><h3>คลังสินค้า</h3>จัดการวัตถุดิบ (ผู้จัดการ)</a>
+<a class="card feat" href="report.html"><div class="e">📊</div><h3>รายงานผู้จัดการ</h3>สรุปยอดขายและสต็อก</a></div></section>
+</main>
+<script src="db.js"></script><script>
+header('index.html');
+$('#menu').innerHTML=MENU.map(m=>`<div class="card"><div class="e">${m.e}</div><h3>${m.name}</h3><p>${m.desc}</p><span class="price">${m.price} บาท</span></div>`).join('');
+</script></body></html>

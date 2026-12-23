@@ -1,0 +1,40 @@
+<!DOCTYPE html><html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>คลังวัตถุดิบ</title><link rel="stylesheet" href="style.css">
+<link href="https://fonts.googleapis.com/css2?family=Mitr:wght@400;500&family=Noto+Sans+Thai:wght@400;700&display=swap" rel="stylesheet"></head><body>
+<main><h2>คลังวัตถุดิบ</h2><div id="t"></div>
+<div class="grid sec" style="grid-template-columns:repeat(auto-fit,minmax(300px,1fr))">
+<div class="card"><h3>บันทึกการซื้อวัตถุดิบเข้า</h3><form id="rf"><select id="rs" required></select><input id="rq" type="number" step="any" min="0.01" placeholder="จำนวนที่ซื้อ" required><input id="rc" type="number" step="any" min="0" placeholder="ต้นทุนต่อหน่วย (บาท)" required><input id="rv" placeholder="ผู้ขาย (ไม่บังคับ)"><input id="rd" type="date" required><button class="btn">บันทึกซื้อเข้า</button></form><div id="rm"></div></div>
+<div class="card"><h3>เพิ่มวัตถุดิบใหม่</h3><form id="f"><input name="name" placeholder="ชื่อวัตถุดิบ" required><input name="unit" placeholder="หน่วย เช่น กก." required><input name="qty" type="number" step="any" min="0" placeholder="จำนวนเริ่มต้น" required><input name="cost" type="number" step="any" min="0" placeholder="ต้นทุนต่อหน่วย (บาท)" required><input name="min" type="number" step="any" min="0" placeholder="จุดสั่งซื้อเพิ่ม (ขั้นต่ำ)" required><button class="btn">เพิ่มวัตถุดิบ</button></form></div></div>
+<section class="sec"><h3>ประวัติการซื้อวัตถุดิบเข้าล่าสุด</h3><div id="ph"></div></section></main>
+<script src="db.js"></script><script>
+header('inventory.html');
+if(needManager()){mgrBar();
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+$('#rd').value=today();
+function buy(st,qty,cost,sup,date){
+ const p=DB.get('purchases',[]);
+ p.push({id:Date.now()+Math.random(),date,stockId:st.id,name:st.name,unit:st.unit,qty,cost,total:Math.round(qty*cost*100)/100,supplier:sup||''});
+ DB.set('purchases',p);
+}
+function draw(){
+ const s=DB.get('stock',[]),keep=$('#rs').value;
+ $('#t').innerHTML=`<table><tr><th>วัตถุดิบ</th><th>คงเหลือ</th><th>ขั้นต่ำ</th><th>ต้นทุน/หน่วย</th><th>สถานะ</th><th>จัดการ</th></tr>${s.map((x,i)=>`<tr><td>${x.name}</td><td>${x.qty} ${x.unit}</td><td>${x.min}</td><td>${x.cost!=null?x.cost+'฿':'-'}</td><td class="${x.qty<=x.min?'low':'ok'}">${x.qty<=x.min?'ใกล้หมด':'ปกติ'}</td><td><button class="btn sm gray" onclick="del(${i})">ลบ</button></td></tr>`).join('')}</table>`;
+ $('#rs').innerHTML=s.map(x=>`<option value="${x.id}">${x.name} (${x.unit})</option>`).join('');
+ if(keep)$('#rs').value=keep;fillCost();
+ const p=DB.get('purchases',[]).slice().reverse().slice(0,10);
+ $('#ph').innerHTML=p.length?`<table><tr><th>วันที่</th><th>วัตถุดิบ</th><th>จำนวน</th><th>ต้นทุน/หน่วย</th><th>รวม</th><th>ผู้ขาย</th></tr>${p.map(x=>`<tr><td>${x.date}</td><td>${x.name}</td><td>${x.qty} ${x.unit}</td><td>${fmt(x.cost)}฿</td><td>${fmt(x.total)}฿</td><td>${x.supplier||'-'}</td></tr>`).join('')}</table>`:'ยังไม่มีประวัติการซื้อเข้า';
+}
+function fillCost(){const x=DB.get('stock',[]).find(i=>i.id==$('#rs').value);if(x&&x.cost!=null)$('#rc').value=x.cost}
+$('#rs').onchange=fillCost;
+function del(i){if(!confirm('ลบวัตถุดิบนี้? (ประวัติการซื้อเข้ายังอยู่)'))return;const s=DB.get('stock',[]);s.splice(i,1);DB.set('stock',s);draw()}
+$('#rf').onsubmit=e=>{e.preventDefault();
+ const s=DB.get('stock',[]),x=s.find(i=>i.id==$('#rs').value);if(!x)return;
+ const q=+$('#rq').value,c=+$('#rc').value;
+ x.qty=Math.round((x.qty+q)*100)/100;x.cost=c;DB.set('stock',s);
+ buy(x,q,c,$('#rv').value.trim(),$('#rd').value);
+ $('#rq').value='';$('#rv').value='';$('#rm').innerHTML=`<div class="msg">บันทึกซื้อเข้าแล้ว: ${x.name} ${q} ${x.unit} รวม ${fmt(q*c)} บาท</div>`;draw()};
+$('#f').onsubmit=e=>{e.preventDefault();const f=Object.fromEntries(new FormData(e.target)),s=DB.get('stock',[]);
+ const x={id:'x'+Date.now(),name:f.name,unit:f.unit,qty:+f.qty,min:+f.min,cost:+f.cost};s.push(x);DB.set('stock',s);
+ if(x.qty>0)buy(x,x.qty,x.cost,'',today());e.target.reset();draw()};
+draw();}
+</script></body></html>
